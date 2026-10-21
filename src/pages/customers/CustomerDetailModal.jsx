@@ -19,6 +19,10 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
   const [returning, setReturning] = useState(false);
   const [data, setData] = useState(null);
   const [sub, setSub] = useState(null); // 'payment' | 'return'
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ name: '', phone: '', address: '' });
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsErr, setDetailsErr] = useState('');
 
   const load = useCallback(() => {
     api(`/customers/${customerId}`).then(setData).catch(() => {});
@@ -43,6 +47,31 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
       if (onChanged) onChanged();
     } catch (err) {
       window.alert(err.message);
+    }
+  }
+
+  function openEdit() {
+    setForm({ name: data.name || '', phone: data.phone || '', address: data.address || '' });
+    setDetailsErr('');
+    setEditing(true);
+  }
+
+  async function saveDetails() {
+    const name = form.name.trim();
+    if ((name.match(/[A-Za-z]/g) || []).length < 4) {
+      setDetailsErr('Enter a proper name with at least 4 letters.');
+      return;
+    }
+    setSavingDetails(true); setDetailsErr('');
+    try {
+      await api(`/customers/${customerId}`, { method: 'PUT', body: { name, phone: form.phone.trim() || null, address: form.address.trim() || null } });
+      setEditing(false);
+      load();
+      if (onChanged) onChanged();
+    } catch (err) {
+      setDetailsErr(err.message || 'Could not save.');
+    } finally {
+      setSavingDetails(false);
     }
   }
 
@@ -76,9 +105,34 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
             <button className="btn btn-primary" onClick={() => setSub('payment')}>Record payment</button>
             {can('return.record') && <button className="btn btn-ghost" onClick={() => setReturning(true)}>Record return</button>}
             <button className="btn btn-ghost" onClick={() => window.open(`/statement.html?id=${customerId}`, '_blank')}>📄 Statement</button>
+            {can('customer.edit') && <button className="btn btn-ghost" onClick={openEdit}>✏️ Edit details</button>}
             {isAdmin && <button className="btn btn-ghost" onClick={editBalance}>✏️ Edit balance</button>}
             {can('customer.upgrade') && data.customer_type !== 'reseller' && <button className="btn btn-ghost" onClick={upgrade}>⬆️ Upgrade to distributor</button>}
           </div>
+
+          {editing && (
+            <div className="card card-pad" style={{ marginTop: 12 }}>
+              <div className="sectionhead" style={{ marginTop: 0 }}>Edit customer details</div>
+              <div className="field">
+                <label>Name</label>
+                <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Customer name" autoFocus />
+              </div>
+              <div className="field">
+                <label>Phone (optional)</label>
+                <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
+              <div className="field">
+                <label>Address (optional)</label>
+                <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              </div>
+              {detailsErr && <div className="banner-error" style={{ marginTop: 8 }}>{detailsErr}</div>}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button className="btn btn-primary" onClick={saveDetails} disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save details'}</button>
+                <button className="btn btn-ghost" onClick={() => setEditing(false)} disabled={savingDetails}>Cancel</button>
+              </div>
+            </div>
+          )}
+
           {data.phone && <p className="subtle" style={{ margin: '4px 0 0' }}>📞 {data.phone}</p>}
           <p className="subtle" style={{ margin: '2px 0 0' }}>Shared customer · balance is the combined debt across both companies.</p>
           {returning && <ReturnFromHistoryModal customer={data} onClose={() => setReturning(false)} onSaved={() => { setReturning(false); load(); if (onChanged) onChanged(); }} />}
