@@ -27,7 +27,7 @@ export default function Permissions() {
 
   if (!data) return <div className="page-head"><h1>Permissions</h1></div>;
 
-  const roleDefault = (f, role) => f.defaults[role] === true;
+  const roleDefault = (f, role) => ((role === 'admin' || role === 'super_admin') ? true : f.defaults[role] === true);
   const scopeType = scope === 'user' ? 'user' : 'role';
   const scopeId = scope === 'user' ? String(userId) : scope;
 
