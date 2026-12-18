@@ -50,6 +50,22 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
     }
   }
 
+  async function recalcBalance() {
+    if (!window.confirm(
+      `Recalculate ${data.name}'s balance from their full sales, payments and returns history?\n\n` +
+      `This fixes a swallowed overpayment (shows credit as a negative balance). ` +
+      `It overwrites the current balance, including any manual edit. Store credit is not touched.`
+    )) return;
+    try {
+      const r = await api(`/customers/${customerId}/recalc`, { method: 'POST', body: {} });
+      window.alert(`Balance corrected.\n\nBefore: ${r.previous}\nAfter: ${r.new_balance}`);
+      load();
+      if (onChanged) onChanged();
+    } catch (err) {
+      window.alert(err.message);
+    }
+  }
+
   function openEdit() {
     setForm({ name: data.name || '', phone: data.phone || '', address: data.address || '' });
     setDetailsErr('');
@@ -107,6 +123,7 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
             <button className="btn btn-ghost" onClick={() => window.open(`/statement.html?id=${customerId}`, '_blank')}>📄 Statement</button>
             {can('customer.edit') && <button className="btn btn-ghost" onClick={openEdit}>✏️ Edit details</button>}
             {isAdmin && <button className="btn btn-ghost" onClick={editBalance}>✏️ Edit balance</button>}
+            {can('customer.recalc') && <button className="btn btn-ghost" title="Rebuild this customer's balance from their history; shows overpayment as negative" onClick={recalcBalance}>♻️ Correct balance</button>}
             {can('customer.upgrade') && data.customer_type !== 'reseller' && <button className="btn btn-ghost" onClick={upgrade}>⬆️ Upgrade to distributor</button>}
           </div>
 
