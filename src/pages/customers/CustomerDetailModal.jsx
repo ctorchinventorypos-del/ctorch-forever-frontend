@@ -35,12 +35,12 @@ export default function CustomerDetailModal({ customerId, onClose, onChanged }) 
   async function editBalance() {
     const current = Number(data.balance_owed);
     const input = window.prompt(
-      `Set the amount ${data.name} owes.\n\nThis directly overwrites the balance (admin action, recorded in the audit log). Current: ${current}`,
+      `Set the amount ${data.name} owes.\n\nUse a negative number if they are in credit / overpaid (e.g. -200000 means you owe them 200,000).\n\nThis directly overwrites the balance (admin action, recorded in the audit log). Current: ${current}`,
       String(current)
     );
     if (input === null) return;
     const val = Number(input);
-    if (isNaN(val) || val < 0) { window.alert('Enter a valid amount (0 or more).'); return; }
+    if (isNaN(val)) { window.alert('Enter a valid amount.'); return; }
     try {
       await api(`/customers/${customerId}/balance`, { method: 'PATCH', body: { balance_owed: val } });
       load();
